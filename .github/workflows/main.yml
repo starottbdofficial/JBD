@@ -1,4 +1,4 @@
-name: Auto Update Playlist and JSON
+name: Auto Update JBD Playlist
 
 on:
   schedule:
@@ -27,17 +27,16 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install requests
 
-      - name: Generate playlist.m3u and movies.json
-        run: python main.py
+      - name: Generate playlist.m3u
+        run: python convert.py
 
-      - name: Commit and push updated files
+      - name: Commit and push updated playlist
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           [ -f playlist.m3u ] && git add playlist.m3u || true
-          [ -f movies.json ] && git add movies.json || true
           if ! git diff --cached --quiet; then
             git commit -m "Auto update playlist [$(date -u +'%Y-%m-%d %H:%M:%S UTC')]"
             git pull --rebase origin "${GITHUB_REF_NAME}" || true
