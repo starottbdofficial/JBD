@@ -1,36 +1,47 @@
-Name: Auto Update M3U Playlist
+name: Auto Update Playlist and JSON
 
 on:
   schedule:
-    # প্রতি ১ ঘণ্টা পর পর অটোমেটিক চলবে (Cron syntax)
     - cron: '0 * * * *'
-  workflow_dispatch: # চাইলে ম্যানুয়ালি রান করার অপশন
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  update-playlist:
+  build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.x'
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests
+          pip install -r requirements.txt
 
-      - name: Run script to generate playlist
-        run: python convert.py
+      - name: Generate playlist.m3u and movies.json
+        run: python main.py
 
-      - name: Commit and push changes
+      - name: Commit and push updated files
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action Bot"
-          git add playlist.m3u
-          git status
-          git diff-index --quiet HEAD || (git commit -m "Auto update playlist [$(date -u +'%Y-%m-%d %H:%M:%S UTC')]" && git push)
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          [ -f playlist.m3u ] && git add playlist.m3u || true
+          [ -f movies.json ] && git add movies.json || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto update playlist [$(date -u +'%Y-%m-%d %H:%M:%S UTC')]"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "No changes to commit."
+          fi
